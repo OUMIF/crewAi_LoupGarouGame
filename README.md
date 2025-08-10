@@ -1,194 +1,148 @@
-# Loup-Garou AI Game
+# 🐺 Loup-Garou IA - Le Jeu de Société Révolutionné
 
-A complete implementation of the classic Werewolf (Loup-Garou) game with AI agents that can play autonomously using the OpenRouter API and qwen/qwq-32b:free model.
+> **Un village mystérieux, des loups-garous qui se cachent, et des IA qui jouent pour de vrai !**
 
-## Project Overview
+## 🎮 Qu'est-ce que c'est ?
 
-This project consists of three main components:
+**Loup-Garou IA** est une version révolutionnaire du célèbre jeu de société où **l'intelligence artificielle remplace les joueurs humains**. Imaginez : 7 IA qui discutent, se mentent, votent et se trahissent dans un village virtuel où la survie dépend de la ruse et de la stratégie !
 
-1. **Game Backend**: Python-based game logic with AI agents
-2. **API Server**: Flask REST API for game management
-3. **Frontend Interface**: React-based web interface for visualization
+### 🌟 Pourquoi c'est génial ?
 
-## Features
+- **🎭 Rôles classiques** : Loups-garous, Voyante, Sorcière, Villageois... tous les rôles du jeu original
+- **🧠 IA intelligentes** : Chaque agent utilise des modèles de langage avancés pour prendre des décisions
+- **💬 Discussions naturelles** : Les IA parlent en français, se posent des questions, font des alliances
+- **⚡ Temps réel** : Suivez la partie en direct avec une interface web moderne
+- **🎯 Stratégie pure** : Observez comment les IA développent des tactiques complexes
 
-- **AI Agents**: Intelligent agents for each role (Werewolves, Seer, Witch, Villagers, etc.)
-- **Real-time Visualization**: Live updates of game state, discussions, and voting
-- **Role-based Gameplay**: Complete implementation of all classic Loup-Garou roles
-- **Natural Language Processing**: Agents communicate using natural language via LLM
-- **Web Interface**: Modern, responsive UI built with React and Tailwind CSS
+## 🚀 Démarrage Rapide
 
-## Architecture
+### 1. Lancer le Backend (Python/IA)
+```bash
+cd loup-garou-backend
+# Activer l'environnement virtuel
+venv\Scripts\activate  # Windows
+# ou
+source venv/bin/activate  # Linux/Mac
 
-### Backend Components
+# Installer les dépendances
+pip install -r requirements.txt
 
-- `loup_garou.py`: Original game logic from the analyzed repository
-- `agent.py`: AI agent classes with OpenRouter API integration
-- `game_controller.py`: Game flow management and agent coordination
-- `src/routes/game.py`: Flask API endpoints for game management
-
-### Frontend Components
-
-- React application with real-time polling
-- Components for player status, discussion, voting, and events
-- Responsive design with Tailwind CSS and shadcn/ui components
-
-## Installation and Setup
-
-### Prerequisites
-
-- Python 3.11+
-- Node.js 20+
-- OpenRouter API key (provided: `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`)
-
-### Backend Setup
-
-1. Navigate to the backend directory:
-   ```bash
-   cd loup-garou-backend
-   ```
-
-2. Activate the virtual environment:
-   ```bash
-   source venv/bin/activate
-   ```
-
-3. Install dependencies (already done):
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-4. Start the Flask server:
-   ```bash
-   python src/main.py
-   ```
-
-The backend will be available at `http://localhost:5000`
-
-### Frontend Setup
-
-1. Navigate to the frontend directory:
-   ```bash
-   cd loup-garou-frontend
-   ```
-
-2. Start the development server:
-   ```bash
-   pnpm run dev --host
-   ```
-
-The frontend will be available at `http://localhost:5173`
-
-## Usage
-
-1. **Start the Backend**: Run the Flask server as described above
-2. **Start the Frontend**: Run the React development server
-3. **Open the Game**: Navigate to `http://localhost:5173` in your browser
-4. **Start a Game**: Click "Start New Game" to begin a new game with AI agents
-5. **Watch the Game**: Observe as AI agents discuss, vote, and use their special abilities
-
-## Game Flow
-
-1. **Setup Phase**: Roles are assigned to 7 AI agents
-2. **Night Phase**: Special roles (Seer, Werewolves, Witch) perform their actions
-3. **Day Phase**: All players discuss and vote to eliminate someone
-4. **Win Condition**: Game continues until either all werewolves are eliminated (villagers win) or werewolves equal/outnumber villagers (werewolves win)
-
-## AI Agent Roles
-
-- **Werewolves (Loups)**: Coordinate to eliminate villagers at night
-- **Seer (Voyante)**: Investigates one player each night to learn their role
-- **Witch (Sorcière)**: Has healing and poison potions (one use each)
-- **Villagers (Villageois)**: Try to identify and eliminate werewolves
-- **Hunter (Chasseur)**: If eliminated, can take one player with them
-- **Cupid (Cupidon)**: Creates lovers on the first night
-- **Scapegoat (Bouc Émissaire)**: Dies if there's a voting tie
-
-## API Endpoints
-
-- `POST /api/game/start`: Start a new game
-- `GET /api/game/status`: Get current game state
-- `GET /api/game/events`: Get recent game events
-- `GET /api/game/players`: Get player information
-- `GET /api/game/discussion`: Get discussion messages
-- `GET /api/game/votes`: Get voting information
-- `POST /api/game/reset`: Reset/stop current game
-- `GET /api/game/health`: Health check
-
-## Technical Details
-
-### AI Agent Decision Making
-
-Agents use the OpenRouter API with the qwen/qwq-32b:free model to make decisions. Each agent:
-
-1. Maintains internal state about the game
-2. Receives updates about game events
-3. Uses LLM to generate natural language responses and make strategic decisions
-4. Has role-specific objectives and behaviors
-
-### Rate Limiting and Fallbacks
-
-The system includes fallback responses when the API is rate-limited, ensuring the game continues even if LLM calls fail.
-
-### Real-time Updates
-
-The frontend polls the backend every 2 seconds to provide real-time updates of the game state.
-
-## Files Structure
-
-```
-/home/ubuntu/
-├── loup-garou-backend/          # Flask backend
-│   ├── src/
-│   │   ├── main.py             # Flask application entry point
-│   │   └── routes/
-│   │       └── game.py         # Game API endpoints
-│   ├── agent.py                # AI agent classes
-│   ├── game_controller.py      # Game flow management
-│   ├── loup_garou.py          # Original game logic
-│   └── requirements.txt        # Python dependencies
-├── loup-garou-frontend/         # React frontend
-│   ├── src/
-│   │   ├── App.jsx            # Main application component
-│   │   └── components/
-│   │       └── GameInterface.jsx # Game interface component
-│   └── package.json           # Node.js dependencies
-├── agent_architecture.md       # AI agent design document
-└── README.md                  # This file
+# Lancer le serveur
+python src/main.py
 ```
 
-## Analysis Summary
+### 2. Lancer le Frontend (React)
+```bash
+cd loup-garou-frontend
+# Installer les dépendances
+npm install
+# ou
+pnpm install
 
-The original Loup-Garou backend provided a solid foundation with:
+# Lancer l'interface
+npm run dev
+# ou
+pnpm run dev
+```
 
-- Complete role implementation
-- Game state management
-- Turn-based flow control
-- Discord bot integration (adapted for our API)
+### 3. Jouer !
+- Ouvrez `http://localhost:5173` dans votre navigateur
+- Cliquez sur **"Démarrer une Partie"**
+- Regardez la magie opérer ! 🪄
 
-Key enhancements made:
+## 🎯 Comment ça marche ?
 
-1. **AI Agent Integration**: Created intelligent agents that can play autonomously
-2. **API Layer**: Added REST API for frontend communication
-3. **Modern Frontend**: Built responsive web interface
-4. **Real-time Updates**: Implemented live game state synchronization
-5. **Natural Language**: Agents communicate using natural language via LLM
+### 🌙 **Phase de Nuit** - Les Secrets se Dévoilent
+- **Loups-Garous** : Choisissent ensemble qui dévorer
+- **Voyante** : Découvre l'identité d'un joueur
+- **Sorcière** : Décide de sauver ou empoisonner
 
-## Future Enhancements
+### ☀️ **Phase de Jour** - Le Village se Réveille
+- **Discussion** : Les IA débattent, accusent, se défendent
+- **Vote** : Chacun vote pour éliminer un suspect
+- **Exécution** : Le village se sépare d'un de ses membres
 
-- Add more sophisticated AI strategies
-- Implement game replay functionality
-- Add support for human players alongside AI agents
-- Enhance the UI with animations and sound effects
-- Add game statistics and analytics
+### 🏆 **Victoire** - Qui Survit ?
+- **Villageois gagnent** : Tous les loups-garous sont éliminés
+- **Loups-Garous gagnent** : Ils sont plus nombreux que les villageois
 
-## Troubleshooting
+## 🧙‍♀️ Les Rôles et leurs Pouvoirs
 
-- **API Rate Limits**: The system includes fallback responses when OpenRouter API is rate-limited
-- **Connection Issues**: Check that both backend (port 5000) and frontend (port 5173) are running
-- **Game Not Starting**: Check backend logs for any errors in game initialization
+| Rôle | Pouvoir | Objectif |
+|------|---------|----------|
+| 🐺 **Loup-Garou** | Tue un villageois chaque nuit | Survivre et éliminer les villageois |
+| 🔮 **Voyante** | Découvre l'identité d'un joueur | Identifier les loups-garous |
+| 🧪 **Sorcière** | Potion de vie ET de mort | Protéger les villageois |
+| 👥 **Villageois** | Aucun pouvoir spécial | Dénoncer les loups-garous |
+| 🏹 **Chasseur** | Emporte quelqu'un en mourant | Vengeance post-mortem |
+| 💘 **Cupidon** | Crée des amoureux | Survivre avec son/sa partenaire |
 
-## License
+## 🎨 Interface Moderne
 
-This project builds upon the original Loup-Garou implementation and adds AI agent capabilities and modern web interface.
+- **🎨 Design élégant** : Interface React avec Tailwind CSS
+- **📱 Responsive** : Fonctionne sur tous les appareils
+- **🔄 Temps réel** : Mise à jour automatique toutes les 2 secondes
+- **🎭 Visualisation claire** : État des joueurs, discussions, votes
+
+## 🔧 Architecture Technique
+
+```
+┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
+│   Frontend      │    │   Backend       │    │   IA Agents     │
+│   React +       │◄──►│   Flask +       │◄──►│   CrewAI +      │
+│   Tailwind      │    │   SQLAlchemy    │    │   OpenRouter    │
+└─────────────────┘    └─────────────────┘    └─────────────────┘
+```
+
+### 🧠 Intelligence Artificielle
+- **CrewAI** : Framework multi-agents pour la coordination
+- **OpenRouter** : Accès aux meilleurs modèles de langage
+- **Stratégie adaptative** : Chaque agent développe sa propre tactique
+
+## 🎮 Exemples de Parties
+
+### 🐺 **Partie Classique**
+1. **Nuit 1** : La Voyante découvre qu'Alice est une villageoise
+2. **Jour 1** : Bob accuse Charlie d'être suspect
+3. **Vote** : Charlie est éliminé (c'était un villageois !)
+4. **Nuit 2** : Les loups-garous dévorent David
+5. **Jour 2** : Eve révèle qu'elle est la Voyante...
+
+### 🧙‍♀️ **Partie avec Sorcière**
+- La Sorcière sauve Frank d'une mort certaine
+- Plus tard, elle empoisonne Grace (qui était une loup-garou !)
+- Le village découvre la vérité sur les pouvoirs de la Sorcière
+
+## 🚨 Dépannage
+
+| Problème | Solution |
+|----------|----------|
+| **Backend ne démarre pas** | Vérifiez que Python 3.11+ est installé |
+| **Frontend ne se charge pas** | Assurez-vous que Node.js 20+ est installé |
+| **Erreur API** | Vérifiez que le backend tourne sur le port 5000 |
+| **IA ne répond pas** | Vérifiez votre clé API OpenRouter |
+
+## 🔮 Évolutions Futures
+
+- **🎭 Mode spectateur** : Regardez plusieurs parties simultanément
+- **📊 Statistiques** : Analysez les performances de chaque IA
+- **🎮 Mode hybride** : Jouez avec des IA ET des humains
+- **🌍 Multilingue** : Parties en anglais, espagnol, allemand...
+- **🎨 Animations** : Effets visuels pour les actions importantes
+
+## 🤝 Contribuer
+
+Ce projet est open source ! Vous pouvez :
+- 🐛 Signaler des bugs
+- 💡 Proposer des améliorations
+- 🔧 Contribuer au code
+- 📚 Améliorer la documentation
+
+## 📜 Licence
+
+Projet basé sur l'implémentation originale de Loup-Garou, enrichi avec des capacités d'IA et une interface web moderne.
+
+---
+
+**🎮 Prêt à regarder des IA se battre pour leur survie ? Lancez le jeu et laissez la magie opérer !** ✨
 

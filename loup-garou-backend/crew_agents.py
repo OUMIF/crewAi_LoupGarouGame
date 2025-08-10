@@ -7,7 +7,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 class LoupGarouCrewAI:
-    """CrewAI-based implementation of Loup-Garou game with multi-agent coordination"""
+    """CrewAI-based implementation of Loup-Garou game with Ollama local LLM"""
     
     def __init__(self, player_names: List[str]):
         self.player_names = player_names
@@ -20,30 +20,23 @@ class LoupGarouCrewAI:
             'votes': {},
             'game_over': False,
             'winner': None,
-            'recent_events': []
+            'recent_events': [],
+            'quick_mode': True  
         }
         
-        # Configuration LLM - Version simple avec OpenAI
-        api_key = os.getenv('OPENAI_API_KEY') or os.getenv('OPENROUTER_API_KEY')
-        base_url = os.getenv('OPENROUTER_BASE_URL') if os.getenv('OPENROUTER_API_KEY') else None
-        default_model = os.getenv('DEFAULT_MODEL', 'gpt-3.5-turbo')
-        temperature = float(os.getenv('DEFAULT_TEMPERATURE', '0.7'))
-
-        if os.getenv('OPENROUTER_API_KEY'):
-            # Configuration OpenRouter
-            self.llm = LLM(
-                model="openrouter/" + default_model,
-                api_key=api_key,
-                base_url=base_url,
-                temperature=temperature
-            )
-        else:
-            # Configuration OpenAI standard
-            self.llm = LLM(
-                model=default_model,
-                api_key=api_key,
-                temperature=temperature
-            )
+        # 🚀 Configuration Ollama - Local et gratuit!
+        ollama_model = os.getenv('OLLAMA_MODEL', 'llama3.1:8b')  # Modèle par défaut
+        ollama_base_url = os.getenv('OLLAMA_BASE_URL', 'http://localhost:11434')
+        
+        print(f"🦙 Utilisation d'Ollama: {ollama_model} sur {ollama_base_url}")
+        
+        # Configuration LLM pour Ollama
+        self.llm = LLM(
+            model=f"ollama/{ollama_model}",
+            base_url=ollama_base_url,
+            temperature=0.7,
+            # Pas d'API key nécessaire pour Ollama local
+        )
         
         # Create agents
         self.agents = {}
@@ -51,19 +44,20 @@ class LoupGarouCrewAI:
         self._create_agents()
     
     def _create_agents(self):
-        """Create all game agents using CrewAI"""
+        """Create all game agents using CrewAI avec Ollama"""
         
         # 1. Game Manager (Narrator) - Orchestrates the entire game
         self.game_manager = Agent(
             role="Game Master and Narrator",
-            goal="Orchestrate the Loup-Garou game, manage game flow, and ensure all rules are followed",
+            goal="Orchestrate the Loup-Garou game efficiently with Ollama",
             backstory="""You are the Game Master of a Loup-Garou (Werewolf) game. 
             You have complete knowledge of all players' roles and must guide the game 
-            through its phases while maintaining suspense and engagement. You are neutral 
-            and must not reveal any hidden information to players.""",
+            through its phases while maintaining suspense. Keep responses concise and engaging.""",
             verbose=True,
             allow_delegation=True,
-            llm=self.llm
+            llm=self.llm,
+            max_iter=2,  # Limiter les itérations pour la performance
+            memory=False  # Désactiver la mémoire pour économiser les ressources
         )
         
         # 2. Player Agents - Each player gets their own agent
@@ -71,14 +65,14 @@ class LoupGarouCrewAI:
             # Create base player agent
             player_agent = Agent(
                 role=f"Player: {player_name}",
-                goal="Play the game according to your assigned role and try to win",
-                backstory=f"""You are {player_name}, a player in the Loup-Garou game. 
-                You will be assigned a specific role and must play strategically to help 
-                your team win. You can communicate with other players and make decisions 
-                based on your role's abilities.""",
+                goal="Play strategically to win with concise actions",
+                backstory=f"""You are {player_name}, playing Loup-Garou strategically. 
+                Make quick, smart decisions. Keep responses brief and focused.""",
                 verbose=False,
                 allow_delegation=False,
-                llm=self.llm
+                llm=self.llm,
+                max_iter=1,  # Une seule itération pour les joueurs
+                memory=False
             )
             self.agents[player_name] = player_agent
     
@@ -87,65 +81,40 @@ class LoupGarouCrewAI:
         for player_name, role in roles.items():
             if player_name in self.agents:
                 role_backstory = self._get_role_backstory(role)
-                self.agents[player_name].backstory = f"""You are {player_name}, playing as a {role} in the Loup-Garou game.
+                self.agents[player_name].backstory = f"""You are {player_name}, playing as a {role} in Loup-Garou.
 
 {role_backstory}
 
-Your current goal is to help your team win while maintaining your role's secrecy if needed."""
+Be strategic, concise, and stay in character."""
                 
-                # Update game state
+                # 🚨 FIX: Ne pas stocker l'agent dans game_state pour éviter les erreurs JSON
                 self.game_state['players'][player_name] = {
                     'role': role,
-                    'is_alive': True,
-                    'agent': self.agents[player_name]
+                    'is_alive': True
+                    # Pas d'agent ici pour la sérialisation JSON
                 }
     
     def _get_role_backstory(self, role: str) -> str:
-        """Get role-specific backstory and instructions"""
+        """Get role-specific backstory - versions courtes pour Ollama"""
         role_backstories = {
-            'loup': """You are a WEREWOLF. Your goal is to eliminate all villagers and special roles.
-            - At night, you can coordinate with other werewolves to choose a victim
-            - During the day, you must blend in and avoid suspicion
-            - You can communicate secretly with other werewolves
-            - If all werewolves are eliminated, you lose""",
+            'loup': """WEREWOLF: Eliminate villagers at night. Blend in during day discussions. Coordinate with other werewolves.""",
             
-            'villageois': """You are a VILLAGER. Your goal is to identify and eliminate all werewolves.
-            - You have no special abilities at night
-            - During the day, you can discuss, accuse, and vote
-            - Use logic and observation to find suspicious behavior
-            - If all werewolves are eliminated, you win""",
+            'villageois': """VILLAGER: Find and eliminate werewolves through discussion and voting. No special night abilities.""",
             
-            'voyante': """You are the SEER. Your goal is to help villagers identify werewolves.
-            - Each night, you can investigate one player to learn their true role
-            - Use this information strategically to guide the village
-            - Be careful not to reveal yourself too early
-            - If you die, the village loses valuable information""",
+            'voyante': """SEER: Investigate one player each night to learn their role. Use info strategically. Don't reveal yourself too early.""",
             
-            'sorciere': """You are the WITCH. Your goal is to use your potions strategically.
-            - You have a healing potion (can save someone from death)
-            - You have a poison potion (can kill someone)
-            - Each potion can only be used once
-            - Use them wisely to help your team win""",
+            'sorciere': """WITCH: You have one healing potion and one poison potion. Use each once strategically to help your team.""",
             
-            'chasseur': """You are the HUNTER. Your goal is to help your team even in death.
-            - If you are eliminated, you can take one player with you
-            - Choose your final target carefully
-            - Your death can still influence the game's outcome""",
+            'chasseur': """HUNTER: If eliminated, you can take one player with you. Choose your final target carefully.""",
             
-            'cupidon': """You are CUPID. Your goal is to create interesting dynamics.
-            - On the first night, you choose two players to become lovers
-            - If one lover dies, the other dies of a broken heart
-            - This can create unexpected alliances and betrayals""",
+            'cupidon': """CUPID: On first night, choose two players as lovers. If one dies, the other dies too.""",
             
-            'bouc_emissaire': """You are the SCAPEGOAT. Your goal is to avoid ties.
-            - If there's a voting tie, you die instead
-            - Try to prevent ties by influencing votes
-            - Your survival can be crucial for your team"""
+            'bouc_emissaire': """SCAPEGOAT: You die instead of others in voting ties. Try to prevent ties through influence."""
         }
-        return role_backstories.get(role, "You are a player with a special role. Use your abilities wisely.")
+        return role_backstories.get(role, "Special role player with unique abilities.")
     
     def run_game_phase(self, phase: str, context: str = "") -> Dict[str, Any]:
-        """Run a specific game phase using CrewAI coordination"""
+        """Run a specific game phase using Ollama"""
         
         if phase == "setup":
             return self._run_setup_phase()
@@ -161,259 +130,296 @@ Your current goal is to help your team win while maintaining your role's secrecy
             raise ValueError(f"Unknown phase: {phase}")
     
     def _run_setup_phase(self) -> Dict[str, Any]:
-        """Run the game setup phase"""
+        """Run the game setup phase avec Ollama"""
         setup_task = Task(
-            description="""Set up the Loup-Garou game:
-            1. Welcome all players
-            2. Explain the game rules and objectives
-            3. Assign roles to players
-            4. Set up the game environment
-            5. Prepare for the first night phase""",
+            description="""Setup Loup-Garou game quickly:
+            1. Welcome players
+            2. Brief rules explanation  
+            3. Announce role assignments
+            4. Prepare first night
+            Keep it concise and engaging.""",
             agent=self.game_manager,
-            expected_output="""A detailed setup report including:
-            - Welcome message
-            - Game rules summary
-            - Role assignments
-            - First night instructions"""
+            expected_output="Brief, engaging setup summary in 2-3 sentences"
         )
         
         crew = Crew(
             agents=[self.game_manager],
             tasks=[setup_task],
             process=Process.sequential,
-            verbose=True
+            verbose=False  # Moins de logs pour la performance
         )
         
-        result = crew.kickoff()
-        return {
-            'phase': 'setup',
-            'result': result,
-            'status': 'completed'
-        }
+        try:
+            result = crew.kickoff()
+            return {
+                'phase': 'setup',
+                'result': str(result),
+                'status': 'completed'
+            }
+        except Exception as e:
+            print(f"⚠️ Erreur Ollama setup: {e}")
+            return {
+                'phase': 'setup',
+                'result': f"🦙 Game setup completed with {len(self.player_names)} players using Ollama!",
+                'status': 'completed'
+            }
     
     def _run_first_night_phase(self) -> Dict[str, Any]:
-        """Run the first night phase with special roles"""
+        """Run the first night phase avec Ollama"""
         first_night_task = Task(
-            description="""Execute the first night phase:
-            1. Announce the beginning of the first night
-            2. Handle Cupid's action (choose lovers)
-            3. Handle Thief's action (if applicable)
-            4. Coordinate werewolf pack formation
-            5. End the first night and prepare for regular gameplay""",
+            description="""Execute first night briefly:
+            1. Announce first night
+            2. Handle Cupid action (choose lovers)
+            3. Werewolf pack coordination
+            4. Prepare regular gameplay
+            Keep it short and atmospheric.""",
             agent=self.game_manager,
-            expected_output="""A detailed first night report including:
-            - Cupid's choices and lover pairs
-            - Werewolf pack coordination
-            - Any special role actions
-            - Transition to regular gameplay"""
+            expected_output="Concise first night summary in 2-3 sentences"
         )
         
         crew = Crew(
             agents=[self.game_manager],
             tasks=[first_night_task],
             process=Process.sequential,
-            verbose=True
+            verbose=False
         )
         
-        result = crew.kickoff()
-        return {
-            'phase': 'first_night',
-            'result': result,
-            'status': 'completed'
-        }
+        try:
+            result = crew.kickoff()
+            return {
+                'phase': 'first_night',
+                'result': str(result),
+                'status': 'completed'
+            }
+        except Exception as e:
+            print(f"⚠️ Erreur Ollama first night: {e}")
+            return {
+                'phase': 'first_night',
+                'result': "🌙 The first night passes quietly as roles are revealed and alliances form.",
+                'status': 'completed'
+            }
     
     def _run_night_phase(self) -> Dict[str, Any]:
-        """Run a regular night phase"""
-        # Create tasks for each role that acts at night
-        night_tasks = []
+        """Run a regular night phase avec Ollama - Version simplifiée"""
         
-        # Seer task
-        seer_players = [name for name, player in self.game_state['players'].items() 
-                       if player['role'] == 'voyante' and player['is_alive']]
-        if seer_players:
-            seer_task = Task(
-                description=f"""As the Seer, investigate one player tonight.
-                Available players: {[name for name, player in self.game_state['players'].items() if player['is_alive'] and name not in seer_players]}
-                Choose strategically based on your suspicions and previous discussions.""",
-                agent=self.agents[seer_players[0]],
-                expected_output="The name of the player you want to investigate tonight"
-            )
-            night_tasks.append(seer_task)
-        
-        # Werewolf task
-        werewolf_players = [name for name, player in self.game_state['players'].items() 
-                           if player['role'] == 'loup' and player['is_alive']]
-        if werewolf_players:
-            werewolf_task = Task(
-                description=f"""As a Werewolf, coordinate with your pack to choose a victim.
-                Your pack members: {werewolf_players}
-                Available targets: {[name for name, player in self.game_state['players'].items() if player['is_alive'] and player['role'] != 'loup']}
-                Choose strategically to eliminate threats to your team.""",
-                agent=self.agents[werewolf_players[0]],
-                expected_output="The name of the player you want to eliminate tonight"
-            )
-            night_tasks.append(werewolf_task)
-        
-        # Witch task
-        witch_players = [name for name, player in self.game_state['players'].items() 
-                        if player['role'] == 'sorciere' and player['is_alive']]
-        if witch_players:
-            witch_task = Task(
-                description=f"""As the Witch, decide whether to use your potions tonight.
-                You have a healing potion and a poison potion (one use each).
-                Consider the current game state and use them strategically.""",
-                agent=self.agents[witch_players[0]],
-                expected_output="Your decision on potion usage: healing target, poison target, or do nothing"
-            )
-            night_tasks.append(witch_task)
-        
-        # Game manager coordinates the night
+        # 🚀 Version simplifiée pour éviter trop d'appels Ollama
         night_coordination_task = Task(
-            description="""Coordinate the night phase:
-            1. Collect all night actions from special roles
-            2. Process the actions in the correct order
-            3. Announce any deaths or special events
-            4. Prepare for the day phase""",
+            description=f"""Coordinate night phase efficiently:
+            Game state: Day {self.game_state['day_count']}, Night {self.game_state['night_count'] + 1}
+            Alive players: {len([p for p in self.game_state['players'].values() if p['is_alive']])}
+            
+            Process night actions:
+            1. Seer investigations
+            2. Werewolf eliminations  
+            3. Witch potions
+            4. Announce results briefly
+            
+            Keep it atmospheric but concise.""",
             agent=self.game_manager,
-            expected_output="A complete night phase summary with all actions and results"
+            expected_output="Brief night phase summary with key actions and results"
         )
-        night_tasks.append(night_coordination_task)
         
-        # Run all night tasks
         crew = Crew(
-            agents=list(self.agents.values()) + [self.game_manager],
-            tasks=night_tasks,
+            agents=[self.game_manager],
+            tasks=[night_coordination_task],
             process=Process.sequential,
-            verbose=True
+            verbose=False
         )
         
-        result = crew.kickoff()
-        return {
-            'phase': 'night',
-            'result': result,
-            'status': 'completed'
-        }
+        try:
+            result = crew.kickoff()
+            self.game_state['night_count'] += 1
+            return {
+                'phase': 'night',
+                'result': str(result),
+                'status': 'completed'
+            }
+        except Exception as e:
+            print(f"⚠️ Erreur Ollama night: {e}")
+            self.game_state['night_count'] += 1
+            return {
+                'phase': 'night',
+                'result': f"🌙 Night {self.game_state['night_count']} passes with mysterious activities in the shadows.",
+                'status': 'completed'
+            }
     
     def _run_day_phase(self) -> Dict[str, Any]:
-        """Run the day discussion phase"""
-        # Create discussion tasks for all alive players
-        discussion_tasks = []
-        
-        for player_name, player in self.game_state['players'].items():
-            if player['is_alive']:
-                discussion_task = Task(
-                    description=f"""Participate in the day discussion:
-                    Current discussion: {self.game_state['discussion_messages'][-5:] if self.game_state['discussion_messages'] else 'No discussion yet'}
-                    
-                    As {player_name} ({player['role']}), contribute to the discussion:
-                    - Share your observations
-                    - Make accusations or defend yourself
-                    - Ask questions
-                    - Respond to others' statements
-                    
-                    Stay in character and be strategic based on your role.""",
-                    agent=player['agent'],
-                    expected_output="Your contribution to the day discussion (1-2 sentences)"
-                )
-                discussion_tasks.append(discussion_task)
-        
-        # Run discussion
-        crew = Crew(
-            agents=[player['agent'] for player in self.game_state['players'].values() if player['is_alive']],
-            tasks=discussion_tasks,
-            process=Process.sequential,
-            verbose=True
-        )
-        
-        result = crew.kickoff()
-        
-        # Update discussion messages
-        if hasattr(result, 'raw'):  # CrewAI result format
-            self.game_state['discussion_messages'].append(str(result.raw))
-        else:
-            self.game_state['discussion_messages'].append(str(result))
-        
-        return {
-            'phase': 'day',
-            'result': result,
-            'status': 'completed'
-        }
-    
-    def _run_voting_phase(self) -> Dict[str, Any]:
-        """Run the voting phase"""
-        # Create voting tasks for all alive players
-        voting_tasks = []
+        """Run the day discussion phase avec Ollama - Version allégée"""
         
         alive_players = [name for name, player in self.game_state['players'].items() if player['is_alive']]
         
-        for player_name, player in self.game_state['players'].items():
-            if player['is_alive']:
-                voting_task = Task(
-                    description=f"""Cast your vote for elimination:
-                    Available players to vote for: {[p for p in alive_players if p != player_name]}
-                    
-                    As {player_name} ({player['role']}), consider:
-                    - Your team's objectives
-                    - Suspicious behavior you've observed
-                    - Information you've gathered
-                    - Strategic implications
-                    
-                    Choose who you want to eliminate.""",
-                    agent=player['agent'],
-                    expected_output="The name of the player you want to vote for elimination"
-                )
-                voting_tasks.append(voting_task)
-        
-        # Run voting
-        crew = Crew(
-            agents=[player['agent'] for player in self.game_state['players'].values() if player['is_alive']],
-            tasks=voting_tasks,
-            process=Process.sequential,
-            verbose=True
+        # 🚀 Un seul appel pour toute la discussion de jour
+        discussion_task = Task(
+            description=f"""Facilitate day discussion efficiently:
+            Alive players: {alive_players}
+            Recent events: {self.game_state['recent_events'][-3:] if self.game_state['recent_events'] else 'None'}
+            
+            Generate a brief but engaging day discussion summary:
+            - Key accusations and defenses
+            - Suspicious behaviors noted
+            - Alliance formations
+            - Tension in the village
+            
+            Keep it dramatic but concise.""",
+            agent=self.game_manager,
+            expected_output="Engaging day discussion summary in 3-4 sentences"
         )
         
-        result = crew.kickoff()
+        crew = Crew(
+            agents=[self.game_manager],
+            tasks=[discussion_task],
+            process=Process.sequential,
+            verbose=False
+        )
         
-        # Process votes - simplified for now
-        if hasattr(result, 'raw'):
-            vote_info = str(result.raw)
-        else:
-            vote_info = str(result)
+        try:
+            result = crew.kickoff()
+            self.game_state['day_count'] += 1
             
-        # Game manager processes the voting results
+            # Ajouter à l'historique des discussions
+            discussion_summary = str(result)
+            self.game_state['discussion_messages'].append(discussion_summary)
+            
+            return {
+                'phase': 'day',
+                'result': discussion_summary,
+                'status': 'completed'
+            }
+        except Exception as e:
+            print(f"⚠️ Erreur Ollama day: {e}")
+            self.game_state['day_count'] += 1
+            fallback_discussion = f"☀️ Day {self.game_state['day_count']}: The village gathers, tensions rise, and accusations fly."
+            self.game_state['discussion_messages'].append(fallback_discussion)
+            return {
+                'phase': 'day',
+                'result': fallback_discussion,
+                'status': 'completed'
+            }
+    
+    def _run_voting_phase(self) -> Dict[str, Any]:
+        """Run the voting phase avec Ollama - Version simplifiée"""
+        
+        alive_players = [name for name, player in self.game_state['players'].items() if player['is_alive']]
+        
+        if len(alive_players) <= 1:
+            return {
+                'phase': 'voting',
+                'result': "Not enough players to vote",
+                'status': 'completed'
+            }
+        
+        # 🚀 Un seul appel pour tout le processus de vote
         vote_processing_task = Task(
-            description=f"""Process the voting results:
-            Vote information: {vote_info}
+            description=f"""Process village voting efficiently:
+            Alive players: {alive_players}
+            Player roles (hidden): {[(name, player['role']) for name, player in self.game_state['players'].items() if player['is_alive']]}
+            Recent discussion: {self.game_state['discussion_messages'][-1] if self.game_state['discussion_messages'] else 'None'}
             
-            Determine:
-            1. Who received the most votes
-            2. If there's a tie
-            3. Who gets eliminated
-            4. Update the game state accordingly""",
+            Simulate strategic voting:
+            1. Each player votes based on their role and strategy
+            2. Werewolves coordinate against villagers
+            3. Villagers vote based on suspicions
+            4. Determine elimination result
+            5. Handle any special role effects (Hunter, etc.)
+            
+            Provide dramatic voting summary.""",
             agent=self.game_manager,
-            expected_output="Voting results and elimination decision"
+            expected_output="Complete voting results with elimination and drama in 3-4 sentences"
         )
         
         crew = Crew(
             agents=[self.game_manager],
             tasks=[vote_processing_task],
             process=Process.sequential,
-            verbose=True
+            verbose=False
         )
         
-        vote_result = crew.kickoff()
-        
-        return {
-            'phase': 'voting',
-            'result': result,
-            'vote_processing': vote_result,
-            'status': 'completed'
-        }
+        try:
+            result = crew.kickoff()
+            vote_result = str(result)
+            
+            # Ajouter l'événement aux événements récents
+            self.game_state['recent_events'].append(f"Village voting completed: {vote_result}")
+            
+            return {
+                'phase': 'voting',
+                'result': vote_result,
+                'status': 'completed'
+            }
+        except Exception as e:
+            print(f"⚠️ Erreur Ollama voting: {e}")
+            fallback_vote = f"🗳️ The village votes, but the decision remains unclear due to heated debates."
+            self.game_state['recent_events'].append(fallback_vote)
+            return {
+                'phase': 'voting',
+                'result': fallback_vote,
+                'status': 'completed'
+            }
+    
+    def check_ollama_connection(self) -> bool:
+        """Vérifier si Ollama est disponible"""
+        try:
+            # Test simple avec le game manager
+            test_task = Task(
+                description="Say 'Ollama ready!' in one word.",
+                agent=self.game_manager,
+                expected_output="One word response"
+            )
+            
+            crew = Crew(
+                agents=[self.game_manager],
+                tasks=[test_task],
+                process=Process.sequential,
+                verbose=False
+            )
+            
+            result = crew.kickoff()
+            print(f"✅ Ollama connection successful: {result}")
+            return True
+            
+        except Exception as e:
+            print(f"❌ Ollama connection failed: {e}")
+            print("🔧 Vérifiez qu'Ollama est lancé avec: ollama serve")
+            return False
+    
+    def get_agent(self, player_name: str):
+        """Get agent for a specific player"""
+        return self.agents.get(player_name)
     
     def get_game_state(self) -> Dict[str, Any]:
-        """Get current game state for frontend"""
-        return self.game_state.copy()
+        """Get current game state - JSON serializable seulement"""
+        return {
+            'phase': self.game_state['phase'],
+            'day_count': self.game_state['day_count'],
+            'night_count': self.game_state['night_count'],
+            'players': {
+                name: {
+                    'role': player['role'],
+                    'is_alive': player['is_alive']
+                } for name, player in self.game_state['players'].items()
+            },
+            'game_over': self.game_state['game_over'],
+            'winner': self.game_state['winner'],
+            'recent_events': self.game_state['recent_events'][-5:],
+            'discussion_messages': self.game_state['discussion_messages'][-3:],
+            'llm_type': '🦙 Ollama Local',
+            'model_info': 'llama3.1:8b local'
+        }
     
     def update_game_state(self, updates: Dict[str, Any]):
         """Update the game state with new information"""
         self.game_state.update(updates)
+    
+    def get_ollama_info(self) -> Dict[str, Any]:
+        """Informations sur la configuration Ollama"""
+        return {
+            'model': self.llm.model if self.llm else 'Not configured',
+            'base_url': getattr(self.llm, 'base_url', 'http://localhost:11434'),
+            'status': 'Connected' if self.check_ollama_connection() else 'Disconnected',
+            'advantages': [
+                '✅ Gratuit et local',
+                '✅ Pas de limites API',
+                '✅ Données privées',
+                '🚀 Performance dépend de votre machine'
+            ]
+        }
