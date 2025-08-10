@@ -1,0 +1,10 @@
+# OpenAI API Configuration
+OPENAI_API_KEY=your_openai_api_key_here
+
+# Game Configuration
+DEFAULT_MODEL=gpt-4o-mini
+DEFAULT_TEMPERATURE=0.7
+
+# Server Configuration
+FLASK_ENV=development
+FLASK_DEBUG=True
